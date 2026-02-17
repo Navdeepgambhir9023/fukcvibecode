@@ -143,4 +143,62 @@ describe("CLI E2E", () => {
     const status = await runCli(["status"], tmpDir);
     expect(status.stdout).toContain("clean");
   });
+
+  it("--json flag outputs valid JSON for inject", async () => {
+    await fs.writeFile(path.join(tmpDir, "a.js"), "const a = 1;\n", "utf-8");
+    const r = await runCli(["inject", "--force", "--json"], tmpDir);
+    expect(r.exitCode).toBe(0);
+    const data = JSON.parse(r.stdout);
+    expect(data.command).toBe("inject");
+    expect(data.injected).toBe(1);
+    expect(data.total).toBeGreaterThanOrEqual(1);
+  });
+
+  it("--json flag outputs valid JSON for status", async () => {
+    await fs.writeFile(path.join(tmpDir, "a.js"), "const a = 1;\n", "utf-8");
+    const r = await runCli(["status", "--json"], tmpDir);
+    expect(r.exitCode).toBe(0);
+    const data = JSON.parse(r.stdout);
+    expect(data.command).toBe("status");
+    expect(typeof data.total).toBe("number");
+  });
+
+  it("--quiet suppresses normal output", async () => {
+    await fs.writeFile(path.join(tmpDir, "a.js"), "const a = 1;\n", "utf-8");
+    const r = await runCli(["inject", "--force", "--quiet"], tmpDir);
+    expect(r.exitCode).toBe(0);
+    // Stdout should have no stats/banner output (stderr may have spinner)
+    expect(r.stdout.trim()).toBe("");
+  });
+
+  it("--target injects only specified files", async () => {
+    await fs.writeFile(path.join(tmpDir, "a.js"), "const a = 1;\n", "utf-8");
+    await fs.writeFile(path.join(tmpDir, "b.js"), "const b = 2;\n", "utf-8");
+
+    const r = await runCli(["inject", "--force", "--json", "--target", "a.js"], tmpDir);
+    expect(r.exitCode).toBe(0);
+    const data = JSON.parse(r.stdout);
+    expect(data.injected).toBe(1);
+    expect(data.total).toBe(1);
+
+    // b.js should NOT be injected
+    const bContent = await fs.readFile(path.join(tmpDir, "b.js"), "utf-8");
+    expect(bContent).toBe("const b = 2;\n");
+  });
+
+  it("multi-language inject via CLI", async () => {
+    await fs.writeFile(path.join(tmpDir, "app.py"), "x = 1\n", "utf-8");
+    await fs.writeFile(path.join(tmpDir, "main.lua"), "local x = 1\n", "utf-8");
+
+    const r = await runCli(["inject", "--force", "--json"], tmpDir);
+    expect(r.exitCode).toBe(0);
+    const data = JSON.parse(r.stdout);
+    expect(data.injected).toBe(2);
+
+    const pyContent = await fs.readFile(path.join(tmpDir, "app.py"), "utf-8");
+    expect(pyContent).toContain("# @vibe");
+
+    const luaContent = await fs.readFile(path.join(tmpDir, "main.lua"), "utf-8");
+    expect(luaContent).toContain("-- @vibe");
+  });
 });

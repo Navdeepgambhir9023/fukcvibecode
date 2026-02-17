@@ -9,6 +9,7 @@ import {
   containsMarker,
   extractIds,
   removeBlocks,
+  removeBlocksMulti,
   insertBlock,
 } from "../src/block.js";
 
@@ -257,5 +258,64 @@ describe("insertBlock", () => {
     const injected = insertBlock(content, block);
     const cleaned = removeBlocks(injected);
     expect(cleaned).toBe(content + "\n");
+  });
+});
+
+describe("multi-prefix support", () => {
+  const prefixes = [
+    { prefix: "#", name: "hash (Python/Ruby/Shell)" },
+    { prefix: "--", name: "double-dash (Lua/SQL/Haskell)" },
+    { prefix: "//", name: "double-slash (JS/TS/Go/Rust)" },
+  ];
+
+  for (const { prefix, name } of prefixes) {
+    describe(`${name} prefix "${prefix}"`, () => {
+      it("builds block with correct prefix", () => {
+        const block = buildBlock("abcdef123456", prefix);
+        const lines = block.split("\n").filter(Boolean);
+        for (const line of lines) {
+          expect(line.startsWith(`${prefix} `)).toBe(true);
+        }
+      });
+
+      it("round-trips content correctly", () => {
+        const content = "some code content\nline two\n";
+        const id = computeId("test", content);
+        const block = buildBlock(id, prefix);
+        const injected = insertBlock(content, block);
+
+        expect(containsMarker(injected)).toBe(true);
+        expect(extractIds(injected).length).toBe(1);
+
+        const cleaned = removeBlocks(injected, prefix);
+        expect(cleaned).toBe(content);
+      });
+
+      it("regex matches the block it creates", () => {
+        const id = computeId("test", "code");
+        const block = buildBlock(id, prefix);
+        const regex = buildCleanRegex(prefix);
+        expect(block).toMatch(regex);
+      });
+
+      it("does not match blocks with different prefix", () => {
+        const id = computeId("test", "code");
+        const otherPrefix = prefix === "//" ? "#" : "//";
+        const block = buildBlock(id, prefix);
+        const wrongRegex = buildCleanRegex(otherPrefix);
+        expect(block).not.toMatch(wrongRegex);
+      });
+    });
+  }
+
+  it("removeBlocksMulti handles mixed prefixes", () => {
+    const content = "original code\n";
+    const block1 = buildBlock("aaaaaaaaaaaa", "//");
+    const block2 = buildBlock("bbbbbbbbbbbb", "#");
+    const mixed = block1 + block2 + content;
+
+    expect(containsMarker(mixed)).toBe(true);
+    const cleaned = removeBlocksMulti(mixed);
+    expect(cleaned).toBe(content);
   });
 });

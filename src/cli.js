@@ -17,63 +17,82 @@ import { listTemplates } from "./templates.js";
 import { isGitDirty, isGitRepo, ensureGitignore } from "./git.js";
 import { TOOL_VERSION } from "./constants.js";
 
+// --- Output mode ---
+// Set by global flags before command runs
+let outputMode = "normal"; // "normal" | "json" | "quiet" | "verbose"
+
+function isJson() { return outputMode === "json"; }
+function isQuiet() { return outputMode === "quiet"; }
+function isVerbose() { return outputMode === "verbose"; }
+
+function log(...args) {
+  if (!isJson() && !isQuiet()) console.log(...args);
+}
+function logVerbose(...args) {
+  if (isVerbose()) console.log(...args);
+}
+
+function outputJson(data) {
+  console.log(JSON.stringify(data, null, 2));
+}
+
 function printBanner() {
-  console.log(chalk.bold.magenta("\n😈 VIBE FUCKER CLI"));
-  console.log(chalk.dim("The deterministic chaos injector for your codebase.\n"));
+  log(chalk.bold.magenta("\n😈 VIBE FUCKER CLI"));
+  log(chalk.dim("The deterministic chaos injector for your codebase.\n"));
 }
 
 function formatStats(stats, type) {
-  console.log(chalk.dim("───────────────────────────────────"));
+  log(chalk.dim("───────────────────────────────────"));
 
   if (type === "inject") {
-    console.log(`Target files:  ${chalk.bold(stats.total)}`);
-    console.log(`Injected:      ${chalk.bold.red(stats.injected)}`);
-    console.log(`Skipped:       ${chalk.bold.yellow(stats.skipped)}`);
+    log(`Target files:  ${chalk.bold(stats.total)}`);
+    log(`Injected:      ${chalk.bold.red(stats.injected)}`);
+    log(`Skipped:       ${chalk.bold.yellow(stats.skipped)}`);
     if (stats.errored > 0) {
-      console.log(`Errors:        ${chalk.bold.red(stats.errored)}`);
+      log(`Errors:        ${chalk.bold.red(stats.errored)}`);
     }
   } else if (type === "clean") {
-    console.log(`Scanned files: ${chalk.bold(stats.total)}`);
-    console.log(`Restored:      ${chalk.bold.green(stats.cleaned)}`);
-    console.log(`Skipped:       ${chalk.bold.yellow(stats.skipped)}`);
+    log(`Scanned files: ${chalk.bold(stats.total)}`);
+    log(`Restored:      ${chalk.bold.green(stats.cleaned)}`);
+    log(`Skipped:       ${chalk.bold.yellow(stats.skipped)}`);
     if (stats.errored > 0) {
-      console.log(`Errors:        ${chalk.bold.red(stats.errored)}`);
+      log(`Errors:        ${chalk.bold.red(stats.errored)}`);
     }
     if (stats.warnings > 0) {
-      console.log(`Warnings:      ${chalk.bold.yellow(stats.warnings)}`);
+      log(`Warnings:      ${chalk.bold.yellow(stats.warnings)}`);
     }
   } else if (type === "status") {
-    console.log(`Total files:   ${chalk.bold(stats.total)}`);
-    console.log(`Infected:      ${stats.injected > 0 ? chalk.bold.red(stats.injected) : chalk.green("0")}`);
-    console.log(`Clean:         ${chalk.bold.green(stats.clean)}`);
+    log(`Total files:   ${chalk.bold(stats.total)}`);
+    log(`Infected:      ${stats.injected > 0 ? chalk.bold.red(stats.injected) : chalk.green("0")}`);
+    log(`Clean:         ${chalk.bold.green(stats.clean)}`);
     if (stats.modified > 0) {
-      console.log(`Modified:      ${chalk.bold.yellow(stats.modified)}`);
+      log(`Modified:      ${chalk.bold.yellow(stats.modified)}`);
     }
     if (stats.orphaned > 0) {
-      console.log(`Orphaned:      ${chalk.bold.yellow(stats.orphaned)}`);
+      log(`Orphaned:      ${chalk.bold.yellow(stats.orphaned)}`);
     }
     if (stats.missing > 0) {
-      console.log(`Missing:       ${chalk.bold.red(stats.missing)}`);
+      log(`Missing:       ${chalk.bold.red(stats.missing)}`);
     }
   }
 
-  console.log(chalk.dim("───────────────────────────────────"));
+  log(chalk.dim("───────────────────────────────────"));
 }
 
 function printErrors(stats) {
   if (stats.errors && stats.errors.length > 0) {
-    console.log(chalk.red("\nErrors:"));
+    log(chalk.red("\nErrors:"));
     for (const e of stats.errors) {
-      console.log(`  ${chalk.red("✗")} ${e.file}: ${chalk.dim(e.error)}`);
+      log(`  ${chalk.red("✗")} ${e.file}: ${chalk.dim(e.error)}`);
     }
   }
 }
 
 function printWarnings(stats) {
   if (stats.warns && stats.warns.length > 0) {
-    console.log(chalk.yellow("\nWarnings:"));
+    log(chalk.yellow("\nWarnings:"));
     for (const w of stats.warns) {
-      console.log(`  ${chalk.yellow("⚠")} ${w.file}: ${chalk.dim(w.reason)}`);
+      log(`  ${chalk.yellow("⚠")} ${w.file}: ${chalk.dim(w.reason)}`);
     }
   }
 }
@@ -88,20 +107,21 @@ async function resolveConfig(cmdOptions) {
 }
 
 async function checkGitSafety(force) {
-  if (!isGitRepo()) return true;
+  if (!(await isGitRepo())) return true;
 
-  if (isGitDirty() && !force) {
-    console.log(
+  if ((await isGitDirty()) && !force) {
+    if (isJson() || isQuiet()) return true; // Non-interactive: proceed
+    log(
       chalk.yellow(
         "\n⚠️  Git working tree has uncommitted changes."
       )
     );
-    console.log(
+    log(
       chalk.yellow(
         "   Injecting now will mix tool mutations with your changes."
       )
     );
-    console.log(
+    log(
       chalk.dim("   Commit or stash your changes first, or use --force.\n")
     );
 
@@ -122,13 +142,14 @@ async function checkGitSafety(force) {
 
 async function runInject(cmdOptions = {}) {
   const config = await resolveConfig(cmdOptions);
-  const spinner = ora();
+  const useSpinner = !isJson() && !isQuiet();
+  const spinner = useSpinner ? ora() : null;
 
   // Git safety check (Decision 13A)
   if (!cmdOptions.force) {
     const safe = await checkGitSafety(false);
     if (!safe) {
-      console.log(chalk.dim("Aborted."));
+      log(chalk.dim("Aborted."));
       return;
     }
   }
@@ -138,26 +159,47 @@ async function runInject(cmdOptions = {}) {
 
   const prefix = cmdOptions.dryRun ? chalk.cyan("[DRY RUN] ") : "";
 
-  spinner.start(`${prefix}Scanning and injecting vibes...`);
+  if (spinner) spinner.start(`${prefix}Scanning and injecting vibes...`);
   try {
-    const stats = await injectFiles(config, {
+    const injectOpts = {
       dryRun: cmdOptions.dryRun,
-      onProgress: (file, action) => {
-        spinner.text = `${prefix}${action === "injecting" ? "Injecting" : "Scanning"}: ${chalk.dim(file)}`;
-      },
-    });
+      scatter: !!cmdOptions.scatter,
+    };
 
-    spinner.succeed(chalk.green(`${prefix}Injection complete!`));
+    // B4: Target-specific injection
+    if (cmdOptions.target && cmdOptions.target.length > 0) {
+      injectOpts.targets = cmdOptions.target;
+    }
+
+    if (!isJson()) {
+      injectOpts.onProgress = (file, action) => {
+        logVerbose(chalk.dim(`  ${action}: ${file}`));
+        if (spinner) spinner.text = `${prefix}${action === "injecting" ? "Injecting" : "Scanning"}: ${chalk.dim(file)}`;
+      };
+    }
+
+    const stats = await injectFiles(config, injectOpts);
+
+    if (isJson()) {
+      outputJson({ command: "inject", dryRun: !!cmdOptions.dryRun, ...stats });
+      return;
+    }
+
+    if (spinner) spinner.succeed(chalk.green(`${prefix}Injection complete!`));
     formatStats(stats, "inject");
     printErrors(stats);
 
     if (stats.injected > 0 && !cmdOptions.dryRun) {
-      console.log(chalk.bold.magenta("Your code is now hallucination-prone. Enjoy! 😈"));
+      log(chalk.bold.magenta("Your code is now hallucination-prone. Enjoy! 😈"));
     } else if (cmdOptions.dryRun) {
-      console.log(chalk.cyan("No files were modified (dry run)."));
+      log(chalk.cyan("No files were modified (dry run)."));
     }
   } catch (e) {
-    spinner.fail("Injection failed");
+    if (isJson()) {
+      outputJson({ command: "inject", error: e.message });
+      process.exit(1);
+    }
+    if (spinner) spinner.fail("Injection failed");
     console.error(chalk.red(e.message));
     process.exit(1);
   }
@@ -165,29 +207,45 @@ async function runInject(cmdOptions = {}) {
 
 async function runClean(cmdOptions = {}) {
   const config = await resolveConfig(cmdOptions);
-  const spinner = ora();
+  const useSpinner = !isJson() && !isQuiet();
+  const spinner = useSpinner ? ora() : null;
   const prefix = cmdOptions.dryRun ? chalk.cyan("[DRY RUN] ") : "";
 
-  spinner.start(`${prefix}Restoring sanitary conditions...`);
+  if (spinner) spinner.start(`${prefix}Restoring sanitary conditions...`);
   try {
-    const stats = await cleanFiles(config, {
+    const cleanOpts = {
       dryRun: cmdOptions.dryRun,
       force: cmdOptions.force,
-      onProgress: (file) => {
-        spinner.text = `${prefix}Cleaning: ${chalk.dim(file)}`;
-      },
-    });
+    };
 
-    spinner.succeed(chalk.green(`${prefix}Cleaning complete!`));
+    if (!isJson()) {
+      cleanOpts.onProgress = (file) => {
+        logVerbose(chalk.dim(`  cleaning: ${file}`));
+        if (spinner) spinner.text = `${prefix}Cleaning: ${chalk.dim(file)}`;
+      };
+    }
+
+    const stats = await cleanFiles(config, cleanOpts);
+
+    if (isJson()) {
+      outputJson({ command: "clean", dryRun: !!cmdOptions.dryRun, ...stats });
+      return;
+    }
+
+    if (spinner) spinner.succeed(chalk.green(`${prefix}Cleaning complete!`));
     formatStats(stats, "clean");
     printErrors(stats);
     printWarnings(stats);
 
     if (stats.cleaned > 0 && !cmdOptions.dryRun) {
-      console.log(chalk.blue("Codebase is safe for AI consumption again. 😇"));
+      log(chalk.blue("Codebase is safe for AI consumption again. 😇"));
     }
   } catch (e) {
-    spinner.fail("Cleaning failed");
+    if (isJson()) {
+      outputJson({ command: "clean", error: e.message });
+      process.exit(1);
+    }
+    if (spinner) spinner.fail("Cleaning failed");
     console.error(chalk.red(e.message));
     process.exit(1);
   }
@@ -195,17 +253,27 @@ async function runClean(cmdOptions = {}) {
 
 async function runStatus(cmdOptions = {}) {
   const config = await resolveConfig(cmdOptions);
-  const spinner = ora();
+  const useSpinner = !isJson() && !isQuiet();
+  const spinner = useSpinner ? ora() : null;
 
-  spinner.start("Checking vital signs...");
+  if (spinner) spinner.start("Checking vital signs...");
   try {
-    const stats = await checkStatus(config, {
-      onProgress: (file) => {
-        spinner.text = `Checking: ${chalk.dim(file)}`;
-      },
-    });
+    const statusOpts = {};
+    if (!isJson()) {
+      statusOpts.onProgress = (file) => {
+        logVerbose(chalk.dim(`  checking: ${file}`));
+        if (spinner) spinner.text = `Checking: ${chalk.dim(file)}`;
+      };
+    }
 
-    spinner.stop();
+    const stats = await checkStatus(config, statusOpts);
+
+    if (isJson()) {
+      outputJson({ command: "status", ...stats });
+      return;
+    }
+
+    if (spinner) spinner.stop();
     formatStats(stats, "status");
 
     const poisoned = stats.details.filter((d) => d.status === "poisoned");
@@ -214,85 +282,100 @@ async function runStatus(cmdOptions = {}) {
     const missing = stats.details.filter((d) => d.status === "missing");
 
     if (poisoned.length > 0) {
-      console.log(chalk.yellow("\n⚠️  Poison detected:"));
+      log(chalk.yellow("\n⚠️  Poison detected:"));
       for (const d of poisoned) {
-        console.log(`  ${chalk.red("•")} ${d.file}`);
+        log(`  ${chalk.red("•")} ${d.file}`);
       }
     }
 
     if (modified.length > 0) {
-      console.log(chalk.yellow("\n⚠️  Modified since injection:"));
+      log(chalk.yellow("\n⚠️  Modified since injection:"));
       for (const d of modified) {
-        console.log(`  ${chalk.yellow("•")} ${d.file} — ${chalk.dim(d.reason)}`);
+        log(`  ${chalk.yellow("•")} ${d.file} — ${chalk.dim(d.reason)}`);
       }
     }
 
     if (orphaned.length > 0) {
-      console.log(chalk.yellow("\n⚠️  Orphaned entries:"));
+      log(chalk.yellow("\n⚠️  Orphaned entries:"));
       for (const d of orphaned) {
-        console.log(`  ${chalk.yellow("•")} ${d.file} — ${chalk.dim(d.reason)}`);
+        log(`  ${chalk.yellow("•")} ${d.file} — ${chalk.dim(d.reason)}`);
       }
     }
 
     if (missing.length > 0) {
-      console.log(chalk.red("\n❌ Missing files:"));
+      log(chalk.red("\n❌ Missing files:"));
       for (const d of missing) {
-        console.log(`  ${chalk.red("•")} ${d.file} — ${chalk.dim(d.reason)}`);
+        log(`  ${chalk.red("•")} ${d.file} — ${chalk.dim(d.reason)}`);
       }
     }
 
     if (stats.injected === 0 && stats.modified === 0 && stats.orphaned === 0) {
-      console.log(chalk.green("\n✅ System appears clean."));
+      log(chalk.green("\n✅ System appears clean."));
     }
   } catch (e) {
-    spinner.fail("Status check failed");
+    if (isJson()) {
+      outputJson({ command: "status", error: e.message });
+      process.exit(1);
+    }
+    if (spinner) spinner.fail("Status check failed");
     console.error(chalk.red(e.message));
     process.exit(1);
   }
 }
 
 async function runVerify() {
-  const spinner = ora();
+  const useSpinner = !isJson() && !isQuiet();
+  const spinner = useSpinner ? ora() : null;
 
-  spinner.start("Verifying injection integrity...");
+  if (spinner) spinner.start("Verifying injection integrity...");
   try {
     const result = await verifyIntegrity();
-    spinner.stop();
 
-    if (!result.hasManifest) {
-      console.log(chalk.dim("No manifest found. Nothing to verify."));
+    if (isJson()) {
+      outputJson({ command: "verify", ...result });
       return;
     }
 
-    console.log(chalk.dim("───────────────────────────────────"));
-    console.log(`Tracked:   ${chalk.bold(result.total)}`);
-    console.log(`Intact:    ${chalk.bold.green(result.intact)}`);
-    console.log(`Modified:  ${result.modified.length > 0 ? chalk.bold.yellow(result.modified.length) : chalk.green("0")}`);
-    console.log(`Missing:   ${result.missing.length > 0 ? chalk.bold.red(result.missing.length) : chalk.green("0")}`);
-    console.log(chalk.dim("───────────────────────────────────"));
+    if (spinner) spinner.stop();
+
+    if (!result.hasManifest) {
+      log(chalk.dim("No manifest found. Nothing to verify."));
+      return;
+    }
+
+    log(chalk.dim("───────────────────────────────────"));
+    log(`Tracked:   ${chalk.bold(result.total)}`);
+    log(`Intact:    ${chalk.bold.green(result.intact)}`);
+    log(`Modified:  ${result.modified.length > 0 ? chalk.bold.yellow(result.modified.length) : chalk.green("0")}`);
+    log(`Missing:   ${result.missing.length > 0 ? chalk.bold.red(result.missing.length) : chalk.green("0")}`);
+    log(chalk.dim("───────────────────────────────────"));
 
     if (result.modified.length > 0) {
-      console.log(chalk.yellow("\n⚠️  Files modified since injection:"));
+      log(chalk.yellow("\n⚠️  Files modified since injection:"));
       for (const f of result.modified) {
-        console.log(`  ${chalk.yellow("•")} ${f}`);
+        log(`  ${chalk.yellow("•")} ${f}`);
       }
     }
 
     if (result.missing.length > 0) {
-      console.log(chalk.red("\n❌ Files missing:"));
+      log(chalk.red("\n❌ Files missing:"));
       for (const f of result.missing) {
-        console.log(`  ${chalk.red("•")} ${f}`);
+        log(`  ${chalk.red("•")} ${f}`);
       }
     }
 
     if (result.healthy) {
-      console.log(chalk.green("\n✅ All injections intact."));
+      log(chalk.green("\n✅ All injections intact."));
     } else {
-      console.log(chalk.yellow("\n⚠️  Integrity issues detected. Run `vibefucker clean --force` to clean anyway."));
+      log(chalk.yellow("\n⚠️  Integrity issues detected. Run `vibefucker clean --force` to clean anyway."));
       process.exit(1);
     }
   } catch (e) {
-    spinner.fail("Verification failed");
+    if (isJson()) {
+      outputJson({ command: "verify", error: e.message });
+      process.exit(1);
+    }
+    if (spinner) spinner.fail("Verification failed");
     console.error(chalk.red(e.message));
     process.exit(1);
   }
@@ -377,6 +460,8 @@ ${chalk.bold("WHAT IS THIS?")}
 ${chalk.bold("EXAMPLES:")}
   $ vibefucker              # Interactive mode
   $ vibefucker inject       # Inject noise into all compatible files
+  $ vibefucker inject --target src/auth.js src/api.js  # Target specific files
+  $ vibefucker inject --json # JSON output for CI pipelines
   $ vibefucker clean        # Restore all files to original state
   $ vibefucker status       # Check which files are currently poisoned
   $ vibefucker verify       # Verify injection integrity
@@ -387,6 +472,18 @@ ${chalk.bold("EXAMPLES:")}
 // Global options
 program.option("--config <path>", "Path to config file");
 program.option("--list-templates", "List all available noise templates");
+program.option("--json", "Output results as JSON (for CI/scripting)");
+program.option("--quiet", "Suppress all output except errors");
+program.option("--verbose", "Show detailed per-file progress");
+
+// Resolve output mode from global options before command runs
+function resolveOutputMode() {
+  const args = process.argv;
+  if (args.includes("--json")) outputMode = "json";
+  else if (args.includes("--quiet")) outputMode = "quiet";
+  else if (args.includes("--verbose")) outputMode = "verbose";
+}
+resolveOutputMode();
 
 program
   .command("inject")
@@ -394,6 +491,8 @@ program
   .option("--dry-run", "Preview without writing files")
   .option("--force", "Skip git safety checks")
   .option("--config <path>", "Path to config file")
+  .option("--target <files...>", "Inject specific files only")
+  .option("--scatter", "Scatter blocks throughout files (more confusing)")
   .action(async (opts) => {
     await runInject(opts);
   });

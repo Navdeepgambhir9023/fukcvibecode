@@ -11,6 +11,7 @@ import {
   DEFAULT_EXCLUDE_FILES,
   MAX_FILE_SIZE_BYTES,
   CONCURRENCY_LIMIT,
+  COMMENT_PREFIX_MAP,
 } from "./constants.js";
 
 /**
@@ -21,7 +22,8 @@ import {
  * @property {number} maxFileSize - Maximum file size in bytes
  * @property {number} concurrency - Maximum concurrent file operations
  * @property {string} seed - Optional seed for deterministic variation
- * @property {string} commentPrefix - Comment prefix override
+ * @property {string} commentPrefix - Fallback comment prefix
+ * @property {Object<string, string>} commentPrefixMap - Extension → prefix overrides
  */
 
 const DEFAULT_CONFIG = {
@@ -32,6 +34,7 @@ const DEFAULT_CONFIG = {
   concurrency: CONCURRENCY_LIMIT,
   seed: "",
   commentPrefix: "//",
+  commentPrefixMap: {},
 };
 
 /**
@@ -63,7 +66,7 @@ export async function loadConfig(configPath) {
   // else: no config file, use defaults silently
 
   // Merge: user arrays replace defaults (not merge), scalars override
-  return {
+  const config = {
     patterns: userConfig.patterns || DEFAULT_CONFIG.patterns,
     ignore: [
       ...DEFAULT_CONFIG.ignore,
@@ -82,6 +85,51 @@ export async function loadConfig(configPath) {
         ? userConfig.concurrency
         : DEFAULT_CONFIG.concurrency,
     seed: userConfig.seed || DEFAULT_CONFIG.seed,
-    commentPrefix: userConfig.commentPrefix || DEFAULT_CONFIG.commentPrefix,
+    commentPrefix:
+      userConfig.commentPrefix !== undefined
+        ? userConfig.commentPrefix
+        : DEFAULT_CONFIG.commentPrefix,
+    commentPrefixMap: {
+      ...DEFAULT_CONFIG.commentPrefixMap,
+      ...(userConfig.commentPrefixMap || {}),
+    },
   };
+
+  // Validate
+  if (config.maxFileSize <= 0) {
+    throw new Error(`Invalid maxFileSize: ${config.maxFileSize}. Must be > 0.`);
+  }
+  if (config.concurrency <= 0 || !Number.isInteger(config.concurrency)) {
+    throw new Error(`Invalid concurrency: ${config.concurrency}. Must be a positive integer.`);
+  }
+  if (typeof config.commentPrefix !== "string" || config.commentPrefix.length === 0) {
+    throw new Error(`Invalid commentPrefix: must be a non-empty string.`);
+  }
+
+  return config;
+}
+
+/**
+ * Resolve the comment prefix for a specific file.
+ * Priority: user commentPrefixMap > built-in COMMENT_PREFIX_MAP > config.commentPrefix fallback.
+ *
+ * @param {string} filePath - File path (used to extract extension)
+ * @param {VibeFuckerConfig} config
+ * @returns {string} The resolved comment prefix
+ */
+export function getCommentPrefix(filePath, config) {
+  const ext = path.extname(filePath).toLowerCase();
+
+  // 1. User override map (highest priority)
+  if (config.commentPrefixMap && config.commentPrefixMap[ext]) {
+    return config.commentPrefixMap[ext];
+  }
+
+  // 2. Built-in language map
+  if (COMMENT_PREFIX_MAP[ext]) {
+    return COMMENT_PREFIX_MAP[ext];
+  }
+
+  // 3. Fallback to config default
+  return config.commentPrefix;
 }

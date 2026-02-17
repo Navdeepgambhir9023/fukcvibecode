@@ -21,6 +21,7 @@ AI coding assistants read your comments to understand context. Vibe-Fucker explo
 - **Deterministic** — same seed + file = same injection every time
 - **Git-diff friendly** — injections use clean block markers
 - **Works offline** — no network calls, no telemetry
+- **30+ languages** — automatic comment prefix per file extension
 
 ## Installation
 
@@ -61,8 +62,14 @@ vibefucker inject
 # Preview what would be injected (no file changes)
 vibefucker inject --dry-run
 
-# Force re-injection on already-injected files
+# Skip git safety checks
 vibefucker inject --force
+
+# Scatter blocks throughout files (more confusing to AI)
+vibefucker inject --scatter
+
+# Only inject specific files
+vibefucker inject --target src/app.js src/utils.ts
 
 # Clean all injected comments
 vibefucker clean
@@ -86,7 +93,57 @@ vibefucker --list-templates
 vibefucker inject --config ./my-config.json
 ```
 
+### Output Modes
+
+```bash
+# Machine-readable JSON output
+vibefucker inject --json
+
+# Suppress all output except errors
+vibefucker inject --quiet
+
+# Show per-file progress details
+vibefucker inject --verbose
+```
+
 Both `vibefucker` and `vibe-fucker` work as command names.
+
+## Scatter Mode
+
+The `--scatter` flag is the key differentiator. Instead of inserting one comment block at the top of each file, scatter mode injects **multiple smaller blocks throughout the file** — before function definitions, class declarations, and other code landmarks.
+
+```bash
+vibefucker inject --scatter
+```
+
+This is far more effective at confusing AI because:
+- Context pollution is distributed across the entire file
+- AI assistants weight nearby comments heavily when generating code
+- Each scatter block has a unique ID and is independently trackable
+- Cleaning still restores files byte-for-byte
+
+Scatter mode uses heuristic pattern matching (no AST required) to detect injection points in 10+ languages: JS/TS, Python, Go, Rust, Ruby, Lua, Shell, Java/Kotlin, and more.
+
+## Multi-Language Support
+
+Vibe-Fucker automatically detects the correct comment syntax for 30+ file extensions:
+
+| Prefix | Languages |
+|--------|----------|
+| `//` | JavaScript, TypeScript, Go, Rust, C, C++, Java, Kotlin, Swift, PHP, Dart, Scala |
+| `#` | Python, Ruby, Shell, YAML, TOML, Perl, R, Makefile, Dockerfile, Terraform |
+| `--` | Lua, SQL, Haskell, Elm, PureScript |
+
+No configuration needed — just run `inject` and each file gets the right comment prefix.
+
+Override per-extension in `.vibefucker.json`:
+```json
+{
+  "commentPrefixMap": {
+    ".py": ";;;"
+  }
+}
+```
 
 ## Configuration
 
@@ -94,13 +151,14 @@ Create a `.vibefucker.json` in your project root:
 
 ```json
 {
-  "patterns": ["**/*.{js,ts,tsx,jsx,py,vue,svelte}"],
+  "patterns": ["**/*.{js,ts,tsx,jsx,vue,svelte}", "**/*.{py,rb,sh}"],
   "ignore": ["**/node_modules/**", "**/dist/**"],
   "exclude": ["**/*.config.*", "**/*.test.*", "**/*.d.ts"],
   "maxFileSize": 1048576,
   "concurrency": 20,
   "seed": "my-custom-seed",
-  "commentPrefix": "//"
+  "commentPrefix": "//",
+  "commentPrefixMap": {}
 }
 ```
 
@@ -110,7 +168,7 @@ All fields are optional — sensible defaults are provided.
 
 | Setting | Default |
 |---------|---------|
-| Patterns | `**/*.{js,ts,tsx,jsx,py,vue,svelte}` |
+| Patterns | JS/TS/Vue/Svelte, Python/Ruby/Shell, Go/Rust/C/C++/Java/Kotlin/Swift/PHP, Lua/SQL |
 | Ignore | `node_modules`, `dist`, `.git`, `build`, `coverage`, `.next`, `.nuxt`, `vendor`, `__pycache__`, `.venv` |
 | Exclude | `*.config.*`, `*.d.ts`, `*.test.*`, `*.spec.*`, `*.min.*`, `setup.py`, `manage.py` |
 | Max file size | 1 MB |
@@ -124,8 +182,10 @@ All fields are optional — sensible defaults are provided.
 2. Filter out binaries, symlinks, oversized files, and empty files
 3. For each file, compute a deterministic ID via SHA-256 (file path + content + seed)
 4. Select a narrative template deterministically from the pool of 25
-5. Build a marked comment block with version and ID metadata
-6. Insert the block after any shebang line, before existing code
+5. Resolve comment prefix for the file's language (auto-detect or config override)
+6. Build a marked comment block with version and ID metadata
+7. **[scatter mode]** Find code landmarks and insert additional blocks throughout
+8. Insert the block after any shebang line, before existing code
 7. Write atomically (temp file → rename) to prevent corruption
 8. Record the injection in `.vibe-fucker/manifest.json` with pre/post content hashes
 
@@ -159,6 +219,7 @@ If a file was modified after injection, `clean` warns you. Use `--force` to clea
 | **Binary safe** | Binary files detected and skipped automatically |
 | **Manifest tracked** | Every injection recorded with hashes and timestamps |
 | **Git aware** | Warns on dirty working tree, auto-adds `.vibe-fucker/` to `.gitignore` |
+| **Language safe** | Correct comment prefix per file extension — no syntax breakage |
 
 ## Design Invariants
 
@@ -190,25 +251,27 @@ src/
 ├── scan.js         # Async file scanner with caching
 ├── atomic.js       # Atomic file write (temp + rename)
 ├── pool.js         # Concurrency-limited processing pool
+├── scatter.js      # Scatter mode — multi-point injection
 ├── config.js       # Config file loader (.vibefucker.json)
 ├── git.js          # Git safety (dirty tree, .gitignore management)
-├── constants.js    # Centralized constants
-└── markers.js      # Re-exports from block.js (backward compat)
+├── constants.js    # Centralized constants + language map
 
 tests/
-├── block.test.js        # 45 tests — block construction, round-trip
+├── block.test.js        # 58 tests — block construction, multi-prefix
+├── scatter.test.js      # 16 tests — scatter point detection, round-trip
 ├── templates.test.js    # 8 tests — determinism, CI keyword safety
 ├── manifest.test.js     # 18 tests — CRUD, save/load, corruption
 ├── atomic.test.js       # 6 tests — atomic write safety
 ├── pool.test.js         # 6 tests — concurrency limits
-├── integration.test.js  # 17 tests — full round-trip cycles
-└── cli-e2e.test.js      # 10 tests — CLI via child_process
+├── unit.test.js         # 26 tests — scan, config, prefix resolution
+├── integration.test.js  # 32 tests — full round-trip cycles
+└── cli-e2e.test.js      # 15 tests — CLI via child_process
 ```
 
 ## Testing
 
 ```bash
-# Run all 110 tests
+# Run all 185 tests
 npm test
 
 # Watch mode
@@ -217,6 +280,27 @@ npm run test:watch
 # Coverage
 npm run test:coverage
 ```
+
+## CLI Reference
+
+| Command | Description |
+|---------|-------------|
+| `vibefucker inject` | Inject noise into matched files |
+| `vibefucker clean` | Remove all injected noise |
+| `vibefucker status` | Show injection status |
+| `vibefucker verify` | Verify manifest integrity |
+
+| Flag | Applies To | Description |
+|------|-----------|-------------|
+| `--dry-run` | inject, clean | Preview without writing |
+| `--force` | inject, clean | Skip safety checks / force clean |
+| `--scatter` | inject | Scatter blocks throughout files |
+| `--target <files...>` | inject | Only inject specific files |
+| `--config <path>` | inject, clean, status | Custom config file path |
+| `--json` | all | Machine-readable JSON output |
+| `--quiet` | all | Suppress output except errors |
+| `--verbose` | all | Show per-file progress |
+| `--list-templates` | global | Preview all narrative templates |
 
 ## Responsible Use
 
@@ -229,10 +313,10 @@ This tool is intended for:
 
 ## Known Limitations
 
-- Comment prefix is configurable but defaults to `//` (C-style). Languages with different comment syntax (e.g., `#` for Python, `--` for SQL) need manual config.
 - Template narratives are English-only.
 - The tool operates on the current working directory — no remote/SSH support.
 - Files modified between inject and clean will trigger warnings (use `--force` to override).
+- Scatter mode uses heuristic pattern matching, not AST — may miss unusual code patterns.
 
 ## Contributing
 

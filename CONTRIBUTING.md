@@ -29,7 +29,7 @@ src/
   atomic.js     — Atomic file write utility
   pool.js       — Concurrency-limited processing pool
   git.js        — Git safety utilities
-  markers.js    — Backward-compatible re-exports (deprecated)
+  git.js        — Git safety utilities
 tests/
   block.test.js       — Block module unit tests + round-trip property tests
   templates.test.js   — Template validation tests

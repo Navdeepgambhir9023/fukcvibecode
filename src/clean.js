@@ -4,7 +4,7 @@
 import fs from "fs-extra";
 import path from "path";
 import { scanFiles } from "./scan.js";
-import { removeBlocks, containsMarker } from "./block.js";
+import { removeBlocks, containsMarker, removeBlocksMulti } from "./block.js";
 import {
   loadManifest,
   saveManifest,
@@ -15,6 +15,7 @@ import {
 } from "./manifest.js";
 import { atomicWrite } from "./atomic.js";
 import { pool } from "./pool.js";
+import { getCommentPrefix } from "./config.js";
 
 /**
  * @typedef {Object} CleanResult
@@ -88,8 +89,9 @@ export async function cleanFiles(config, options = {}) {
       }
 
       // Decision 7A: Verify integrity via manifest
-      if (manifest && getEntry(manifest, file)) {
-        const entry = getEntry(manifest, file);
+      const entry = manifest ? getEntry(manifest, file) : undefined;
+
+      if (entry) {
         const currentHash = contentHash(content);
 
         if (currentHash !== entry.postHash && !force) {
@@ -103,12 +105,12 @@ export async function cleanFiles(config, options = {}) {
         }
       }
 
-      // Remove blocks
-      const newContent = removeBlocks(content, config.commentPrefix);
+      // Remove blocks — use comment prefix from manifest entry, else auto-detect
+      const prefix = entry?.commentPrefix || getCommentPrefix(file, config);
+      const newContent = removeBlocks(content, prefix);
 
       // Verify round-trip: cleaned content should match pre-injection hash
-      if (manifest && getEntry(manifest, file)) {
-        const entry = getEntry(manifest, file);
+      if (entry) {
         const cleanedHash = contentHash(newContent);
         if (cleanedHash !== entry.preHash && !force) {
           stats.warnings++;

@@ -19,7 +19,7 @@ import { selectTemplate } from "./templates.js";
  * @param {string} filePath - Relative file path
  * @param {string} content - File content
  * @param {string} [seed=""] - Optional user seed for controlled variation
- * @returns {string} 8-char hex hash
+ * @returns {string} 12-char hex hash
  */
 export function computeId(filePath, content, seed = "") {
   const input = filePath + "\n" + content + "\n" + seed;
@@ -90,6 +90,7 @@ export function buildCleanRegex(commentPrefix = "//") {
 
 /**
  * Check if content contains any injection markers.
+ * Works regardless of comment prefix since the marker tag itself is unique.
  *
  * @param {string} content - File content
  * @returns {boolean}
@@ -100,6 +101,7 @@ export function containsMarker(content) {
 
 /**
  * Extract all injection IDs from content.
+ * Works regardless of comment prefix.
  *
  * @param {string} content - File content
  * @returns {string[]} Array of injection IDs found
@@ -117,6 +119,7 @@ export function extractIds(content) {
 
 /**
  * Remove all injection blocks from content.
+ * The comment prefix must match what was used during injection.
  *
  * @param {string} content - File content
  * @param {string} [commentPrefix="//"] - Comment prefix
@@ -125,6 +128,22 @@ export function extractIds(content) {
 export function removeBlocks(content, commentPrefix = "//") {
   const regex = buildCleanRegex(commentPrefix);
   return content.replace(regex, "");
+}
+
+/**
+ * Remove injection blocks trying multiple comment prefixes.
+ * Useful when the exact prefix used is unknown.
+ *
+ * @param {string} content - File content
+ * @param {string[]} prefixes - Comment prefixes to try
+ * @returns {string} Cleaned content
+ */
+export function removeBlocksMulti(content, prefixes = ["//", "#", "--"]) {
+  let result = content;
+  for (const prefix of prefixes) {
+    result = removeBlocks(result, prefix);
+  }
+  return result;
 }
 
 /**

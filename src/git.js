@@ -1,20 +1,20 @@
 // Git safety utilities (Decision 13A, Phase 5)
 
-import { execSync } from "child_process";
+import { exec as execCb } from "child_process";
+import { promisify } from "util";
 import fs from "fs-extra";
 import path from "path";
 import { CONFIG_DIR } from "./constants.js";
 
+const exec = promisify(execCb);
+
 /**
  * Check if the current directory is inside a git repository.
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-export function isGitRepo() {
+export async function isGitRepo() {
   try {
-    execSync("git rev-parse --is-inside-work-tree", {
-      stdio: "pipe",
-      encoding: "utf-8",
-    });
+    await exec("git rev-parse --is-inside-work-tree", { encoding: "utf-8" });
     return true;
   } catch {
     return false;
@@ -23,15 +23,12 @@ export function isGitRepo() {
 
 /**
  * Check if the git working tree is dirty (uncommitted changes).
- * @returns {boolean}
+ * @returns {Promise<boolean>}
  */
-export function isGitDirty() {
+export async function isGitDirty() {
   try {
-    const output = execSync("git status --porcelain", {
-      stdio: "pipe",
-      encoding: "utf-8",
-    });
-    return output.trim().length > 0;
+    const { stdout } = await exec("git status --porcelain", { encoding: "utf-8" });
+    return stdout.trim().length > 0;
   } catch {
     return false; // If git fails, don't block
   }
@@ -43,7 +40,7 @@ export function isGitDirty() {
  * Appends the entry if not already present.
  */
 export async function ensureGitignore() {
-  if (!isGitRepo()) return;
+  if (!(await isGitRepo())) return;
 
   const gitignorePath = path.resolve(".gitignore");
   const entry = CONFIG_DIR + "/";
@@ -65,32 +62,4 @@ export async function ensureGitignore() {
   const addition = `${separator}\n# vibe-fucker manifest\n${entry}\n`;
 
   await fs.appendFile(gitignorePath, addition);
-}
-
-/**
- * Get a summary of git state for display.
- * @returns {{isRepo: boolean, isDirty: boolean, branch: string|null}}
- */
-export function getGitState() {
-  const isRepo = isGitRepo();
-
-  if (!isRepo) {
-    return { isRepo: false, isDirty: false, branch: null };
-  }
-
-  let branch = null;
-  try {
-    branch = execSync("git branch --show-current", {
-      stdio: "pipe",
-      encoding: "utf-8",
-    }).trim();
-  } catch {
-    // Ignore
-  }
-
-  return {
-    isRepo,
-    isDirty: isGitDirty(),
-    branch,
-  };
 }

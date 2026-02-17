@@ -8,6 +8,8 @@ import { computeId, buildBlock, containsMarker, insertBlock } from "./block.js";
 import { initManifest, saveManifest, addEntry, hasEntry, contentHash } from "./manifest.js";
 import { atomicWrite } from "./atomic.js";
 import { pool } from "./pool.js";
+import { getCommentPrefix } from "./config.js";
+import { insertScatterBlocks } from "./scatter.js";
 
 /**
  * @typedef {Object} InjectResult
@@ -25,12 +27,14 @@ import { pool } from "./pool.js";
  * @param {Object} [options]
  * @param {(file: string, action: string) => void} [options.onProgress]
  * @param {boolean} [options.dryRun=false]
+ * @param {boolean} [options.scatter=false] - Scatter blocks throughout files
+ * @param {string[]} [options.targets] - Specific files to inject (skips scan)
  * @returns {Promise<InjectResult>}
  */
 export async function injectFiles(config, options = {}) {
-  const { onProgress, dryRun = false } = options;
+  const { onProgress, dryRun = false, targets, scatter = false } = options;
 
-  const files = await scanFiles(config);
+  const files = targets && targets.length > 0 ? targets : await scanFiles(config);
   const manifest = await initManifest(config.seed);
 
   const stats = {
@@ -63,8 +67,23 @@ export async function injectFiles(config, options = {}) {
 
       // Decision 1A: Deterministic ID from path + content + seed
       const id = computeId(file, content, config.seed);
-      const block = buildBlock(id, config.commentPrefix);
-      const newContent = insertBlock(content, block);
+
+      // Phase A: Per-file comment prefix resolution
+      const prefix = getCommentPrefix(file, config);
+      const block = buildBlock(id, prefix);
+
+      let newContent;
+      let scatterIds = [];
+
+      if (scatter) {
+        // B1: Scatter mode — inject header block + scatter blocks throughout
+        newContent = insertBlock(content, block);
+        const scatterResult = insertScatterBlocks(newContent, id, prefix);
+        newContent = scatterResult.content;
+        scatterIds = scatterResult.ids;
+      } else {
+        newContent = insertBlock(content, block);
+      }
 
       if (dryRun) {
         stats.injected++;
@@ -79,7 +98,7 @@ export async function injectFiles(config, options = {}) {
       // Decision 6A: Update manifest
       const preHash = contentHash(content);
       const postHash = contentHash(newContent);
-      addEntry(manifest, file, id, preHash, postHash);
+      addEntry(manifest, file, id, preHash, postHash, prefix, scatterIds);
 
       stats.injected++;
     } catch (err) {

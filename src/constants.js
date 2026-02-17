@@ -11,7 +11,57 @@ export const CONFIG_FILE = ".vibefucker.json";
 export const MANIFEST_FILE = "manifest.json";
 export const TOOL_VERSION = "2.0.0";
 
-export const DEFAULT_PATTERNS = ["**/*.{js,ts,tsx,jsx,py,vue,svelte}"];
+export const DEFAULT_PATTERNS = [
+  "**/*.{js,ts,tsx,jsx,vue,svelte}",
+  "**/*.{py,rb,sh,bash,zsh}",
+  "**/*.{go,rs,c,cpp,h,hpp,java,kt,swift,php}",
+  "**/*.{lua,sql}",
+];
+
+// Map file extensions to their single-line comment prefix.
+// Used by getCommentPrefix() to auto-detect the correct syntax.
+export const COMMENT_PREFIX_MAP = {
+  // C-style: //
+  ".js": "//",
+  ".ts": "//",
+  ".tsx": "//",
+  ".jsx": "//",
+  ".vue": "//",
+  ".svelte": "//",
+  ".go": "//",
+  ".rs": "//",
+  ".c": "//",
+  ".cpp": "//",
+  ".h": "//",
+  ".hpp": "//",
+  ".java": "//",
+  ".kt": "//",
+  ".swift": "//",
+  ".php": "//",
+  ".scala": "//",
+  ".dart": "//",
+  ".m": "//",
+  // Hash-style: #
+  ".py": "#",
+  ".rb": "#",
+  ".sh": "#",
+  ".bash": "#",
+  ".zsh": "#",
+  ".yaml": "#",
+  ".yml": "#",
+  ".toml": "#",
+  ".pl": "#",
+  ".pm": "#",
+  ".r": "#",
+  ".R": "#",
+  ".jl": "#",
+  // Double-dash: --
+  ".lua": "--",
+  ".sql": "--",
+  ".hs": "--",
+  ".elm": "--",
+  ".ada": "--",
+};
 
 export const DEFAULT_IGNORE = [
   "**/node_modules/**",
@@ -36,6 +86,8 @@ export const DEFAULT_EXCLUDE_FILES = [
   "**/*.min.*",
   "**/*.min.js",
   "**/*.bundle.*",
+  "**/Makefile",
+  "**/Rakefile",
   "**/setup.py",
   "**/manage.py",
   "**/conftest.py",

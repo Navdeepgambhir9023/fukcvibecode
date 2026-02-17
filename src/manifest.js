@@ -16,6 +16,7 @@
 //       injectionId: "abc123def456",
 //       preHash: "sha256-hex",
 //       postHash: "sha256-hex",
+//       commentPrefix: "//",
 //       timestamp: ISO timestamp,
 //       markerVersion: 1
 //     }
@@ -105,13 +106,17 @@ export async function saveManifest(manifest) {
  * @param {string} injectionId - The injection ID
  * @param {string} preHash - Hash of original content
  * @param {string} postHash - Hash of injected content
+ * @param {string} [commentPrefix="//"] - Comment prefix used for this file
+ * @param {string[]} [scatterIds=[]] - IDs of scatter blocks (empty for normal mode)
  */
-export function addEntry(manifest, filePath, injectionId, preHash, postHash) {
+export function addEntry(manifest, filePath, injectionId, preHash, postHash, commentPrefix = "//", scatterIds = []) {
   manifest.entries[filePath] = {
     filePath,
     injectionId,
     preHash,
     postHash,
+    commentPrefix,
+    scatterIds,
     timestamp: new Date().toISOString(),
     markerVersion: MARKER_VERSION,
   };
