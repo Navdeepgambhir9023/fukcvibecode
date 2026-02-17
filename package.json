@@ -6,21 +6,36 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "prepublishOnly": "npm test"
   },
   "keywords": [
     "ai",
     "vibe-coding",
+    "vibe-coder",
     "chaos",
     "cli",
     "injection",
     "comments",
     "reversible",
-    "deterministic"
+    "deterministic",
+    "code-poisoning",
+    "anti-ai",
+    "copilot",
+    "llm",
+    "developer-tools"
   ],
-  "author": "",
+  "author": "Navdeep Gambhir",
   "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Navdeepgambhir9023/fukcvibecode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Navdeepgambhir9023/fukcvibecode/issues"
+  },
+  "homepage": "https://github.com/Navdeepgambhir9023/fukcvibecode#readme",
   "bin": {
     "vibe-fucker": "./src/cli.js",
     "vibefucker": "./src/cli.js"

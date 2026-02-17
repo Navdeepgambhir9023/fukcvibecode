@@ -70,7 +70,8 @@ export async function injectFiles(config, options = {}) {
 
       // Phase A: Per-file comment prefix resolution
       const prefix = getCommentPrefix(file, config);
-      const block = buildBlock(id, prefix);
+      const customTemplates = config.templates && config.templates.length > 0 ? config.templates : undefined;
+      const block = buildBlock(id, prefix, customTemplates);
 
       let newContent;
       let scatterIds = [];
@@ -78,7 +79,7 @@ export async function injectFiles(config, options = {}) {
       if (scatter) {
         // B1: Scatter mode — inject header block + scatter blocks throughout
         newContent = insertBlock(content, block);
-        const scatterResult = insertScatterBlocks(newContent, id, prefix);
+        const scatterResult = insertScatterBlocks(newContent, id, prefix, 5, customTemplates);
         newContent = scatterResult.content;
         scatterIds = scatterResult.ids;
       } else {

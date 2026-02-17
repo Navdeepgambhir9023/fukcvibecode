@@ -4,6 +4,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org)
 [![Version](https://img.shields.io/badge/version-2.0.0-blue.svg)](package.json)
+[![npm](https://img.shields.io/npm/v/fukcvibecode)](https://www.npmjs.com/package/fukcvibecode)
 
 **A deterministic, reversible CLI that injects AI-confusing narrative noise into source code without changing runtime behavior.**
 
@@ -145,6 +146,42 @@ Override per-extension in `.vibefucker.json`:
 }
 ```
 
+## Theme Presets
+
+Use `--theme` to inject with a specific narrative style:
+
+```bash
+vibefucker inject --theme corporate
+vibefucker inject --theme paranoid
+vibefucker inject --theme legacy
+vibefucker inject --theme chaos
+```
+
+| Theme | Style |
+|-------|-------|
+| `corporate` | Enterprise buzzwords, management directives, compliance jargon |
+| `paranoid` | Security audit narratives, threat models, penetration test references |
+| `legacy` | Legacy migration horror stories, deprecated API tales, tech debt sagas |
+| `chaos` | Quantum computing nonsense, cosmic ray handlers, paradox resolvers |
+
+Theme templates are appended to the built-in pool, increasing variety. You can also define your own templates in config (see below).
+
+### Custom Templates
+
+Add custom templates in `.vibefucker.json`:
+
+```json
+{
+  "templates": [
+    ["Line one of my custom narrative.", "Line two.", "Line three."],
+    ["Another custom template.", "With multiple lines."]
+  ],
+  "theme": "paranoid"
+}
+```
+
+Custom templates and theme templates stack — they're all appended to the built-in pool.
+
 ## Configuration
 
 Create a `.vibefucker.json` in your project root:
@@ -246,7 +283,7 @@ src/
 ├── status.js       # Status checker (manifest vs filesystem)
 ├── verify.js       # Integrity verification
 ├── block.js        # Single source of truth for markers & blocks
-├── templates.js    # 25 narrative templates, deterministic selection
+├── templates.js    # 25+ narrative templates + 4 theme presets
 ├── manifest.js     # Transactional manifest (.vibe-fucker/manifest.json)
 ├── scan.js         # Async file scanner with caching
 ├── atomic.js       # Atomic file write (temp + rename)
@@ -259,19 +296,19 @@ src/
 tests/
 ├── block.test.js        # 58 tests — block construction, multi-prefix
 ├── scatter.test.js      # 16 tests — scatter point detection, round-trip
-├── templates.test.js    # 8 tests — determinism, CI keyword safety
+├── templates.test.js    # 16 tests — determinism, CI keywords, themes
 ├── manifest.test.js     # 18 tests — CRUD, save/load, corruption
 ├── atomic.test.js       # 6 tests — atomic write safety
 ├── pool.test.js         # 6 tests — concurrency limits
 ├── unit.test.js         # 26 tests — scan, config, prefix resolution
-├── integration.test.js  # 32 tests — full round-trip cycles
-└── cli-e2e.test.js      # 15 tests — CLI via child_process
+├── integration.test.js  # 36 tests — full round-trip cycles
+└── cli-e2e.test.js      # 20+ tests — CLI via child_process
 ```
 
 ## Testing
 
 ```bash
-# Run all 185 tests
+# Run all 200+ tests
 npm test
 
 # Watch mode
@@ -295,12 +332,43 @@ npm run test:coverage
 | `--dry-run` | inject, clean | Preview without writing |
 | `--force` | inject, clean | Skip safety checks / force clean |
 | `--scatter` | inject | Scatter blocks throughout files |
+| `--theme <name>` | inject | Use a theme preset (corporate, paranoid, legacy, chaos) |
 | `--target <files...>` | inject | Only inject specific files |
 | `--config <path>` | inject, clean, status | Custom config file path |
 | `--json` | all | Machine-readable JSON output |
 | `--quiet` | all | Suppress output except errors |
 | `--verbose` | all | Show per-file progress |
 | `--list-templates` | global | Preview all narrative templates |
+
+## GitHub Action
+
+Use the reusable GitHub Action to inject noise in CI/CD:
+
+```yaml
+- name: Inject vibe noise
+  uses: Navdeepgambhir9023/fukcvibecode/action@main
+  with:
+    command: inject
+    theme: corporate
+    scatter: true
+```
+
+See [`action/action.yml`](action/action.yml) and [`action/example-workflow.yml`](action/example-workflow.yml) for full configuration.
+
+## VS Code Extension
+
+The [`vscode-extension/`](vscode-extension/) directory contains a VS Code extension with:
+
+- **Command Palette**: Inject, Clean, Status, Verify, List Templates
+- **Context Menus**: Right-click any file → Inject / Clean
+- **Settings**: Default theme, scatter mode toggle
+
+Install from source:
+```bash
+cd vscode-extension
+npm install
+# Press F5 in VS Code to launch Extension Development Host
+```
 
 ## Responsible Use
 

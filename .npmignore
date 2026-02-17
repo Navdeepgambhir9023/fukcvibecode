@@ -1,0 +1,27 @@
+# Test files
+tests/
+coverage/
+.nyc_output/
+
+# Config files
+.github/
+.gitignore
+.vibefucker.json
+vitest.config.*
+
+# Development docs
+CONTRIBUTING.md
+CODE_OF_CONDUCT.md
+SECURITY.md
+
+# Build artifacts
+.vibe-fucker/
+*.tgz
+
+# Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store

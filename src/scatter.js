@@ -30,11 +30,12 @@ function scatterId(baseId, index) {
  *
  * @param {string} id - The scatter point ID
  * @param {string} commentPrefix - Comment prefix for the language
+ * @param {string[][]} [customTemplates] - Optional custom templates
  * @returns {string} The scatter block with trailing newline
  */
-function buildScatterBlock(id, commentPrefix) {
+function buildScatterBlock(id, commentPrefix, customTemplates) {
   const seed = parseInt(id.slice(0, 8), 16);
-  const template = selectTemplate(seed);
+  const template = selectTemplate(seed, customTemplates);
   // Use first 2-3 lines of the template for a shorter scatter block
   const lines = template.slice(0, Math.min(3, template.length));
 
@@ -134,9 +135,10 @@ export function findScatterPoints(content, baseId, maxPoints = 5) {
  * @param {string} baseId - Base injection ID
  * @param {string} commentPrefix - Comment prefix for the language
  * @param {number} [maxPoints=5] - Maximum scatter points
+ * @param {string[][]} [customTemplates] - Optional custom templates
  * @returns {{ content: string, ids: string[] }} Modified content and scatter IDs
  */
-export function insertScatterBlocks(content, baseId, commentPrefix, maxPoints = 5) {
+export function insertScatterBlocks(content, baseId, commentPrefix, maxPoints = 5, customTemplates) {
   const points = findScatterPoints(content, baseId, maxPoints);
 
   if (points.length === 0) {
@@ -153,7 +155,7 @@ export function insertScatterBlocks(content, baseId, commentPrefix, maxPoints = 
     if (pointIdx < points.length && i === points[pointIdx]) {
       const id = scatterId(baseId, pointIdx);
       ids.push(id);
-      const block = buildScatterBlock(id, commentPrefix);
+      const block = buildScatterBlock(id, commentPrefix, customTemplates);
       result.push(block.trimEnd()); // block already has trailing \n, push without double-newline
       pointIdx++;
     }

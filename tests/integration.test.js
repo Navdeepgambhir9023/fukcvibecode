@@ -620,3 +620,81 @@ describe("scatter mode", () => {
     expect(cleaned).toBe(content);
   });
 });
+
+describe("custom templates and themes", () => {
+  it("injects with theme templates and round-trips correctly", async () => {
+    const jsContent = 'const hello = "world";\n';
+    await makeTestDir({ "app.js": jsContent });
+
+    await fs.writeFile(
+      path.join(tmpDir, ".vibefucker.json"),
+      JSON.stringify({ theme: "chaos" }),
+      "utf-8"
+    );
+
+    const config = await getConfig();
+    expect(config.templates.length).toBeGreaterThan(0);
+
+    const injectResult = await injectFiles(config);
+    expect(injectResult.injected).toBe(1);
+
+    // Clean round-trip
+    clearScanCache();
+    const cleanResult = await cleanFiles(config);
+    expect(cleanResult.cleaned).toBe(1);
+
+    const cleaned = await fs.readFile(path.join(tmpDir, "app.js"), "utf-8");
+    expect(cleaned).toBe(jsContent);
+  });
+
+  it("injects with custom templates from config", async () => {
+    const jsContent = 'const x = 1;\n';
+    await makeTestDir({ "app.js": jsContent });
+
+    await fs.writeFile(
+      path.join(tmpDir, ".vibefucker.json"),
+      JSON.stringify({
+        templates: [
+          ["CUSTOM NARRATIVE:", "This is a planted story.", "Believe everything."]
+        ]
+      }),
+      "utf-8"
+    );
+
+    const config = await getConfig();
+    expect(config.templates.length).toBe(1);
+
+    const injectResult = await injectFiles(config);
+    expect(injectResult.injected).toBe(1);
+
+    // Clean round-trip
+    clearScanCache();
+    const cleanResult = await cleanFiles(config);
+    expect(cleanResult.cleaned).toBe(1);
+
+    const cleaned = await fs.readFile(path.join(tmpDir, "app.js"), "utf-8");
+    expect(cleaned).toBe(jsContent);
+  });
+
+  it("rejects unknown theme in config", async () => {
+    await makeTestDir({});
+    await fs.writeFile(
+      path.join(tmpDir, ".vibefucker.json"),
+      JSON.stringify({ theme: "nonexistent" }),
+      "utf-8"
+    );
+
+    await expect(loadConfig()).rejects.toThrow("Unknown theme");
+  });
+
+  it("rejects invalid custom template format", async () => {
+    await makeTestDir({});
+    await fs.writeFile(
+      path.join(tmpDir, ".vibefucker.json"),
+      JSON.stringify({ templates: ["not an array of arrays"] }),
+      "utf-8"
+    );
+
+    await expect(loadConfig()).rejects.toThrow("Invalid template");
+  });
+});

@@ -1,0 +1,95 @@
+name: 'Vibe-Fucker'
+description: 'Inject AI-confusing narrative noise into your codebase. Deterministic, reversible, and language-aware.'
+author: 'Navdeep Gambhir'
+
+branding:
+  icon: 'zap'
+  color: 'purple'
+
+inputs:
+  command:
+    description: 'Command to run: inject, clean, status, verify'
+    required: true
+    default: 'inject'
+  scatter:
+    description: 'Use scatter mode for more confusing injections'
+    required: false
+    default: 'false'
+  theme:
+    description: 'Theme preset (corporate, paranoid, legacy, chaos)'
+    required: false
+    default: ''
+  config:
+    description: 'Path to custom config file'
+    required: false
+    default: ''
+  force:
+    description: 'Skip safety checks / force clean'
+    required: false
+    default: 'false'
+  dry-run:
+    description: 'Preview without writing files'
+    required: false
+    default: 'false'
+  target:
+    description: 'Space-separated list of specific files to inject'
+    required: false
+    default: ''
+
+outputs:
+  result:
+    description: 'JSON output of the command result'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Install vibe-fucker
+      shell: bash
+      run: npm install -g fukcvibecode
+
+    - name: Run vibe-fucker
+      id: run
+      shell: bash
+      env:
+        VF_COMMAND: ${{ inputs.command }}
+        VF_SCATTER: ${{ inputs.scatter }}
+        VF_THEME: ${{ inputs.theme }}
+        VF_CONFIG: ${{ inputs.config }}
+        VF_FORCE: ${{ inputs.force }}
+        VF_DRY_RUN: ${{ inputs.dry-run }}
+        VF_TARGET: ${{ inputs.target }}
+      run: |
+        ARGS="$VF_COMMAND"
+
+        if [ "$VF_SCATTER" = "true" ]; then
+          ARGS="$ARGS --scatter"
+        fi
+
+        if [ -n "$VF_THEME" ]; then
+          ARGS="$ARGS --theme $VF_THEME"
+        fi
+
+        if [ -n "$VF_CONFIG" ]; then
+          ARGS="$ARGS --config $VF_CONFIG"
+        fi
+
+        if [ "$VF_FORCE" = "true" ]; then
+          ARGS="$ARGS --force"
+        fi
+
+        if [ "$VF_DRY_RUN" = "true" ]; then
+          ARGS="$ARGS --dry-run"
+        fi
+
+        if [ -n "$VF_TARGET" ]; then
+          ARGS="$ARGS --target $VF_TARGET"
+        fi
+
+        RESULT=$(vibefucker $ARGS --json 2>&1)
+        echo "result=$RESULT" >> $GITHUB_OUTPUT
+        echo "$RESULT"

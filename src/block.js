@@ -47,11 +47,12 @@ function hashToSeed(hashStr) {
  *
  * @param {string} id - Injection ID (12-char hex)
  * @param {string} [commentPrefix="//"] - Comment prefix for the language
+ * @param {string[][]} [customTemplates] - Optional custom templates
  * @returns {string} The full injection block (with trailing newline)
  */
-export function buildBlock(id, commentPrefix = "//") {
+export function buildBlock(id, commentPrefix = "//", customTemplates) {
   const seed = hashToSeed(id);
-  const template = selectTemplate(seed);
+  const template = selectTemplate(seed, customTemplates);
 
   const startMarker = `${commentPrefix} ${MARKER_START_TAG} v=${MARKER_VERSION} id=${id}`;
   const endMarker = `${commentPrefix} ${MARKER_END_TAG} v=${MARKER_VERSION} id=${id}`;

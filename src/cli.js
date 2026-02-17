@@ -11,9 +11,9 @@ import { injectFiles } from "./inject.js";
 import { cleanFiles } from "./clean.js";
 import { checkStatus } from "./status.js";
 import { verifyIntegrity } from "./verify.js";
-import { loadConfig } from "./config.js";
+import { loadConfig, getCommentPrefix } from "./config.js";
 import { clearScanCache } from "./scan.js";
-import { listTemplates } from "./templates.js";
+import { listTemplates, getThemeNames, getThemeTemplates } from "./templates.js";
 import { isGitDirty, isGitRepo, ensureGitignore } from "./git.js";
 import { TOOL_VERSION } from "./constants.js";
 
@@ -142,6 +142,18 @@ async function checkGitSafety(force) {
 
 async function runInject(cmdOptions = {}) {
   const config = await resolveConfig(cmdOptions);
+
+  // CLI --theme overrides config file theme
+  if (cmdOptions.theme) {
+    const themeTemplates = getThemeTemplates(cmdOptions.theme);
+    if (!themeTemplates) {
+      const valid = getThemeNames().join(", ");
+      console.error(chalk.red(`Unknown theme: "${cmdOptions.theme}". Available: ${valid}`));
+      process.exit(1);
+    }
+    config.templates = [...(config.templates || []), ...themeTemplates];
+  }
+
   const useSpinner = !isJson() && !isQuiet();
   const spinner = useSpinner ? ora() : null;
 
@@ -387,12 +399,18 @@ function runListTemplates() {
   console.log(chalk.bold(`\n📋 Available templates (${templates.length}):\n`));
 
   for (const t of templates) {
-    console.log(chalk.cyan(`  Template #${t.index + 1}:`));
+    const label = t.custom ? chalk.yellow("(custom) ") : "";
+    console.log(chalk.cyan(`  Template #${t.index + 1}: ${label}`));
     for (const line of t.lines) {
       console.log(chalk.dim(`    // ${line}`));
     }
     console.log("");
   }
+
+  // Show available themes
+  const themes = getThemeNames();
+  console.log(chalk.bold(`🎨 Available theme presets: ${themes.join(", ")}\n`));
+  console.log(chalk.dim(`  Use --theme <name> to inject with a theme preset.\n`));
 }
 
 async function showInteractiveMenu() {
@@ -493,6 +511,7 @@ program
   .option("--config <path>", "Path to config file")
   .option("--target <files...>", "Inject specific files only")
   .option("--scatter", "Scatter blocks throughout files (more confusing)")
+  .option("--theme <name>", "Use a theme preset (corporate, paranoid, legacy, chaos)")
   .action(async (opts) => {
     await runInject(opts);
   });

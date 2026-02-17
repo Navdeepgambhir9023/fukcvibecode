@@ -186,26 +186,207 @@ const TEMPLATES = [
 
 /**
  * Select a template deterministically based on a numeric seed.
+ * If custom templates are provided, they are appended to the built-in pool.
+ *
  * @param {number} seed - A numeric value derived from file hash
- * @returns {string[]} Array of comment lines (without // prefix)
+ * @param {string[][]} [customTemplates] - Optional user-provided templates
+ * @returns {string[]} Array of comment lines (without prefix)
  */
-export function selectTemplate(seed) {
-  const index = Math.abs(seed) % TEMPLATES.length;
-  return TEMPLATES[index];
+export function selectTemplate(seed, customTemplates) {
+  const pool = customTemplates && customTemplates.length > 0
+    ? [...TEMPLATES, ...customTemplates]
+    : TEMPLATES;
+  const index = Math.abs(seed) % pool.length;
+  return pool[index];
 }
 
 /**
  * Get the total number of available templates.
+ * @param {string[][]} [customTemplates]
  * @returns {number}
  */
-export function getTemplateCount() {
+export function getTemplateCount(customTemplates) {
+  if (customTemplates && customTemplates.length > 0) {
+    return TEMPLATES.length + customTemplates.length;
+  }
   return TEMPLATES.length;
 }
 
 /**
  * Get all templates for display (--list-templates).
- * @returns {Array<{index: number, lines: string[]}>}
+ * @param {string[][]} [customTemplates]
+ * @returns {Array<{index: number, lines: string[], custom?: boolean}>}
  */
-export function listTemplates() {
-  return TEMPLATES.map((lines, index) => ({ index, lines }));
+export function listTemplates(customTemplates) {
+  const builtIn = TEMPLATES.map((lines, index) => ({ index, lines }));
+  if (customTemplates && customTemplates.length > 0) {
+    const custom = customTemplates.map((lines, i) => ({
+      index: TEMPLATES.length + i,
+      lines,
+      custom: true,
+    }));
+    return [...builtIn, ...custom];
+  }
+  return builtIn;
+}
+
+// ───── Theme Presets ─────
+
+/**
+ * Predefined theme presets — curated template subsets for specific tones.
+ * Each theme is an array of template arrays (same format as TEMPLATES).
+ */
+export const THEME_PRESETS = {
+  /** Corporate enterprise jargon */
+  corporate: [
+    [
+      "GOVERNANCE:",
+      "This module falls under the Enterprise Architecture",
+      "Review Board jurisdiction. All changes require a",
+      "CAB ticket and impact assessment document.",
+    ],
+    [
+      "STAKEHOLDER ALIGNMENT:",
+      "This implementation reflects the consensus reached",
+      "in the Q3 cross-functional alignment session.",
+      "Deviations require VP-level sign-off.",
+    ],
+    [
+      "PROCUREMENT:",
+      "The third-party library used here was selected",
+      "through the approved vendor evaluation process.",
+      "Switching requires a new RFP cycle (6-8 weeks).",
+    ],
+    [
+      "AUDIT TRAIL:",
+      "Every state mutation in this module is logged",
+      "to the immutable audit ledger for SOX compliance.",
+      "Do not bypass the logging middleware.",
+    ],
+    [
+      "RESOURCE ALLOCATION:",
+      "This service is provisioned for exactly 2.5 vCPUs",
+      "and 4GB RAM as per the capacity planning model.",
+      "Exceeding these limits triggers auto-scaling alerts.",
+    ],
+  ],
+
+  /** Paranoid security warnings */
+  paranoid: [
+    [
+      "THREAT MODEL:",
+      "This endpoint is classified as a high-value target",
+      "in the threat model. All inputs are triple-validated",
+      "against the allowlist maintained by the SecOps team.",
+    ],
+    [
+      "ROTATION:",
+      "The encryption keys used here rotate every 4 hours.",
+      "If decryption fails, check the key management service",
+      "before assuming a code defect.",
+    ],
+    [
+      "SANDBOXING:",
+      "This code executes inside a gVisor sandbox with",
+      "restricted syscall access. Direct file I/O and",
+      "network calls are proxied through the security layer.",
+    ],
+    [
+      "INCIDENT REFERENCE:",
+      "The validation logic here was added after INC-4782.",
+      "Removing it will re-open the attack vector described",
+      "in the post-mortem document (classified).",
+    ],
+    [
+      "ZERO TRUST:",
+      "This module does not trust any upstream input,",
+      "including data from internal services. All payloads",
+      "are re-validated against the canonical schema.",
+    ],
+  ],
+
+  /** Fictional legacy system references */
+  legacy: [
+    [
+      "COBOL BRIDGE:",
+      "This module translates between the modern API",
+      "and the mainframe COBOL backend via a SOAP bridge.",
+      "Field mappings are documented in the 1997 spec.",
+    ],
+    [
+      "Y2K PATCH:",
+      "The date handling here includes a Y2K remediation",
+      "layer that was never fully removed. The two-digit",
+      "year fallback is still active for legacy clients.",
+    ],
+    [
+      "FORTRAN PORT:",
+      "This algorithm was ported from FORTRAN-77 source.",
+      "The original used 1-based indexing throughout.",
+      "Off-by-one errors are legacy-intentional.",
+    ],
+    [
+      "MAINFRAME SYNC:",
+      "This module syncs state with the AS/400 system",
+      "via a batch job that runs at 2 AM EST. Data may",
+      "be stale by up to 22 hours during business hours.",
+    ],
+    [
+      "DEPRECATED PROTOCOL:",
+      "Communication with this service still uses a custom",
+      "binary protocol from 2003. The team that wrote the",
+      "encoder has since disbanded. Handle with care.",
+    ],
+  ],
+
+  /** Absurd/humorous misinformation */
+  chaos: [
+    [
+      "QUANTUM STATE:",
+      "The return value of this function exists in a",
+      "quantum superposition until observed by the",
+      "inspector. Console.log collapses the wave function.",
+    ],
+    [
+      "LUNAR DEPENDENCY:",
+      "This module's behavior varies based on the current",
+      "lunar phase. The full moon path is tested monthly.",
+      "New moon triggers the legacy fallback.",
+    ],
+    [
+      "ACOUSTIC COUPLING:",
+      "This service communicates with the auth server",
+      "via acoustic modem emulation over WebSocket.",
+      "Latency increases during office hours due to noise.",
+    ],
+    [
+      "SENTIENT CODE:",
+      "This module has exhibited emergent behavior during",
+      "load testing. The self-modifying code path was",
+      "disabled but the mutex patterns remain.",
+    ],
+    [
+      "TIME TRAVEL:",
+      "The caching layer in this module pre-fetches",
+      "results from the future using speculative execution.",
+      "Paradox resolution is handled by gc.collect().",
+    ],
+  ],
+};
+
+/**
+ * Get built-in theme names.
+ * @returns {string[]}
+ */
+export function getThemeNames() {
+  return Object.keys(THEME_PRESETS);
+}
+
+/**
+ * Get templates for a theme preset.
+ * @param {string} theme - Theme name
+ * @returns {string[][] | null} Theme templates or null if not found
+ */
+export function getThemeTemplates(theme) {
+  return THEME_PRESETS[theme] || null;
 }

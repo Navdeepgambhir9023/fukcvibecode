@@ -13,6 +13,7 @@ import {
   CONCURRENCY_LIMIT,
   COMMENT_PREFIX_MAP,
 } from "./constants.js";
+import { getThemeTemplates, getThemeNames } from "./templates.js";
 
 /**
  * @typedef {Object} VibeFuckerConfig
@@ -24,6 +25,8 @@ import {
  * @property {string} seed - Optional seed for deterministic variation
  * @property {string} commentPrefix - Fallback comment prefix
  * @property {Object<string, string>} commentPrefixMap - Extension → prefix overrides
+ * @property {string[][]} [templates] - Custom templates (appended to built-in pool)
+ * @property {string} [theme] - Theme preset name (corporate, paranoid, legacy, chaos)
  */
 
 const DEFAULT_CONFIG = {
@@ -35,6 +38,8 @@ const DEFAULT_CONFIG = {
   seed: "",
   commentPrefix: "//",
   commentPrefixMap: {},
+  templates: [],
+  theme: "",
 };
 
 /**
@@ -93,6 +98,8 @@ export async function loadConfig(configPath) {
       ...DEFAULT_CONFIG.commentPrefixMap,
       ...(userConfig.commentPrefixMap || {}),
     },
+    templates: userConfig.templates || DEFAULT_CONFIG.templates,
+    theme: userConfig.theme || DEFAULT_CONFIG.theme,
   };
 
   // Validate
@@ -104,6 +111,28 @@ export async function loadConfig(configPath) {
   }
   if (typeof config.commentPrefix !== "string" || config.commentPrefix.length === 0) {
     throw new Error(`Invalid commentPrefix: must be a non-empty string.`);
+  }
+
+  // Validate theme
+  if (config.theme && !getThemeTemplates(config.theme)) {
+    const valid = getThemeNames().join(", ");
+    throw new Error(`Unknown theme: "${config.theme}". Available themes: ${valid}`);
+  }
+
+  // Validate custom templates
+  if (config.templates.length > 0) {
+    for (let i = 0; i < config.templates.length; i++) {
+      const t = config.templates[i];
+      if (!Array.isArray(t) || t.length === 0 || !t.every((l) => typeof l === "string")) {
+        throw new Error(`Invalid template at index ${i}: must be a non-empty array of strings.`);
+      }
+    }
+  }
+
+  // Resolve theme into templates (theme templates are appended to custom templates)
+  if (config.theme) {
+    const themeTemplates = getThemeTemplates(config.theme);
+    config.templates = [...config.templates, ...themeTemplates];
   }
 
   return config;

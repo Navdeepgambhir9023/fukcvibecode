@@ -1,0 +1,109 @@
+{
+  "name": "vibe-fucker-vscode",
+  "displayName": "Vibe-Fucker",
+  "description": "Inject AI-confusing narrative noise into your code — right from VS Code.",
+  "version": "1.0.0",
+  "publisher": "navdeepgambhir",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Snippets"
+  ],
+  "keywords": [
+    "ai",
+    "vibe-coding",
+    "chaos",
+    "injection",
+    "copilot",
+    "llm"
+  ],
+  "activationEvents": [],
+  "main": "./src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "vibefucker.inject",
+        "title": "Vibe-Fucker: Inject Noise"
+      },
+      {
+        "command": "vibefucker.injectScatter",
+        "title": "Vibe-Fucker: Inject (Scatter Mode)"
+      },
+      {
+        "command": "vibefucker.clean",
+        "title": "Vibe-Fucker: Clean All"
+      },
+      {
+        "command": "vibefucker.status",
+        "title": "Vibe-Fucker: Show Status"
+      },
+      {
+        "command": "vibefucker.verify",
+        "title": "Vibe-Fucker: Verify Integrity"
+      },
+      {
+        "command": "vibefucker.injectFile",
+        "title": "Vibe-Fucker: Inject This File"
+      },
+      {
+        "command": "vibefucker.cleanFile",
+        "title": "Vibe-Fucker: Clean This File"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "vibefucker.injectFile",
+          "group": "vibefucker"
+        },
+        {
+          "command": "vibefucker.cleanFile",
+          "group": "vibefucker"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "vibefucker.injectFile",
+          "group": "vibefucker"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Vibe-Fucker",
+      "properties": {
+        "vibefucker.theme": {
+          "type": "string",
+          "default": "",
+          "enum": ["", "corporate", "paranoid", "legacy", "chaos"],
+          "description": "Default theme preset for injections."
+        },
+        "vibefucker.scatter": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use scatter mode by default."
+        },
+        "vibefucker.autoCleanOnSave": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically clean injected noise before saving (use with caution)."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "lint": "eslint src",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^2.22.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Navdeepgambhir9023/fukcvibecode.git",
+    "directory": "vscode-extension"
+  },
+  "license": "MIT"
+}

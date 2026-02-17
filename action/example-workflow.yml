@@ -1,0 +1,52 @@
+# Example: Use vibe-fucker to protect AI-sensitive branches
+# Add this to .github/workflows/vibe-protect.yml in your repo.
+#
+# This workflow injects AI-confusing noise on push to protected branches,
+# ensuring AI coding assistants see misleading context.
+
+name: Vibe Protect
+
+on:
+  push:
+    branches: [main, production]
+  workflow_dispatch:
+    inputs:
+      command:
+        description: 'Command to run'
+        type: choice
+        options:
+          - inject
+          - clean
+          - status
+        default: inject
+      theme:
+        description: 'Theme preset'
+        type: choice
+        options:
+          - ''
+          - corporate
+          - paranoid
+          - legacy
+          - chaos
+        default: ''
+
+jobs:
+  vibe-protect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: Navdeepgambhir9023/fukcvibecode/action@main
+        with:
+          command: ${{ github.event.inputs.command || 'inject' }}
+          scatter: 'true'
+          theme: ${{ github.event.inputs.theme || 'paranoid' }}
+          force: 'true'
+
+      - name: Commit injected files
+        run: |
+          git config user.name "vibe-fucker[bot]"
+          git config user.email "vibe-fucker@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "chore: inject vibe noise [skip ci]"
+          git push
