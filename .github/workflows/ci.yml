@@ -1,36 +1,13 @@
-name: CI
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [18, 20, 22]
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run tests
-        run: npm test
-
-      - name: Verify CLI runs
-        run: |
-          node src/cli.js --version
-          node src/cli.js --list-templates
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: qtbase-everywhere-src
+Source: https://download.qt.io/archive/qt/*/submodules/
+Files-Excluded: bin/licheck*
+                examples/xml/htmlinfo
+                src/3rdparty/gradle/gradle/wrapper/gradle-wrapper.jar
+                src/3rdparty/iaccessible2
+                src/3rdparty/sqlite
+                src/3rdparty/wintab
+                tests/auto/corelib/serialization/qtextstream/rfc3261.txt
+                tests/auto/corelib/text/qbytearray/rfc3252.txt
+                tests/auto/network/access/qftp/rfc3252.txt
+                tests/auto/network/access/qnetw

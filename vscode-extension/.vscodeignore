@@ -1,6 +1,4 @@
-.vscode/**
-.vscode-test/**
-node_modules/**
-src/**/*.test.js
-*.vsix
-.gitignore
+util-linux build system
+=======================
+
+ - the build system is non-re
